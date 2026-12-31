@@ -1,0 +1,39 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: hermes_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_secret}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-hermes_db}
+      MYSQL_USER: ${MYSQL_USER:-hermes}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-hermes_secret}
+    ports:
+      - "3306:3306"
+    volumes:
+      - hermes_mysql_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root_secret}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hermes_web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-troque-esta-chave-secreta-em-producao}
+      DATABASE_URL: ${DATABASE_URL:-mysql+pymysql://hermes:hermes_secret@db:3306/hermes_db}
+      PORT: ${PORT:-5000}
+    ports:
+      - "5000:5000"
+
+volumes:
+  hermes_mysql_data:
